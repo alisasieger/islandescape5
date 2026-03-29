@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stormy Island Escape</title>
+<style>
+body {
+  margin:0; padding:0;
+  font-family:'Arial',sans-serif;
+  background: url('https://images.unsplash.com/photos/QG8Lxr6UZfc?auto=format&fit=crop&w=1470&q=80') no-repeat center center fixed;
+  background-size: cover;
+  color:#fff;
+  overflow:hidden;
+}
+.container {
+  max-width:900px; margin:auto; padding:20px;
+  background:rgba(0,0,0,0.7); border-radius:12px; margin-top:40px;
+}
+h1,h2{text-align:center;}
+button{padding:10px 20px;margin:10px 5px 10px 0;cursor:pointer;border:none;border-radius:5px;background-color:#ffcc00;color:#000;font-weight:bold;}
+button:hover{background-color:#ffdd33;}
+.hidden{display:none;}
+ul{list-style:none;padding:0;}
+li{margin:10px 0;}
+input{padding:10px;font-size:16px;width:80%;}
+.feedback{margin-top:15px;font-size:16px;}
+#storm{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+.cloud{position:absolute;width:300px;height:120px;background:rgba(50,50,50,0.85);border-radius:50%;animation:moveClouds linear infinite;}
+@keyframes moveClouds{0%{top:0; left:-350px;}100%{top:0; left:110%;}}
+.lightning{position:absolute;top:0;width:5px;height:100%;background:yellow;display:none;animation:flash 0.2s;}
+@keyframes flash{0%{opacity:1;}100%{opacity:0;}}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🌩️ Stormy Island Escape!</h1>
+<div id="intro">
+<p>You’re stranded on a dark stormy island! A fierce tropical storm is incoming — answer 8 questions to escape! Each question gives you a code letter. The game fills them in automatically, and you’ll see the correct answer after each question. If a letter is wrong, you’ll retry only the questions you missed. Be quick — you only have 1 minute per question!</p>
+<button onclick="startGame()">Begin</button>
+</div>
+
+<div id="quiz" class="hidden">
+<h2>Question <span id="qnum"></span>/8</h2>
+<p id="questionText"></p>
+<ul id="choices"></ul>
+<p><strong>Time left:</strong> <span id="timer">60</span> seconds</p>
+<div id="feedback" class="feedback"></div>
+<p><strong>Current code:</strong> <input type="text" id="codeInput" maxlength="8" readonly></p>
+<button id="nextBtn" class="hidden" onclick="nextQuestion()">Next Question</button>
+</div>
+
+<div id="end" class="hidden">
+<h2>🏝️ Escape!</h2>
+<p>Your 8-letter code is filled in below. If any letters are wrong, you’ll retry only those questions!</p>
+<input type="text" id="finalCode" maxlength="8" readonly>
+<button onclick="checkCode()">Submit Code</button>
+<p id="result"></p>
+<button id="retryBtn" class="hidden" onclick="retryQuestions()">Retry Wrong Questions</button>
+</div>
+</div>
+
+<div id="storm">
+  <div class="cloud" style="animation-duration:60s;"></div>
+  <div class="cloud" style="animation-duration:90s; left:-400px;"></div>
+  <div class="cloud" style="animation-duration:70s; left:-300px;"></div>
+  <div class="lightning" id="lightning"></div>
+</div>
+
+<audio id="thunderSound" src="https://www.soundjay.com/nature/thunder-01.mp3"></audio>
+
+<script>
+// Full 15-question bank
+const allQuestions = [
+  {q:"What does the law of large numbers state?", choices:["A. The probability of an event always increases over time","B. As the number of independent trials increases, the average result comes closer to a single value","C. Outcomes of experiments become completely predictable after many trials","D. Random events eventually stop occurring"], answer:"B", code:"A"},
+  {q:"True or False: If P(A)=0 then event A will never happen.", choices:["T. True","F. False"], answer:"F", code:"B"},
+  {q:"When two events cannot happen at the same time—like Event A: rolling a die greater than 4 and Event B: rolling a die less than 2—what is this situation called?", choices:["A. Independent events","B. Complementary events","C. Disjoint (mutually exclusive) events","D. Dependent events"], answer:"C", code:"C"},
+  {q:"What is the correct format for the complement rule?", choices:["A. P(A) = 1 − P(not A)","B. P(not A) = 1 − P(A)","C. P(A) = P(not A) + 1","D. P(not A) = P(A) − 1"], answer:"B", code:"D"},
+  {q:"If you take a black sock from a drawer, put it on, and then pull another sock, are these events independent?", choices:["A. Yes, because the first sock does not affect the second draw","B. Yes, because socks are always randomly chosen","C. No, because removing one sock changes the probability of the next draw","D. No, because the socks are the same color"], answer:"C", code:"E"},
+  {q:"A fair coin is flipped 3 times. What is the probability of getting exactly 2 heads?", choices:["A. .375","B. .234","C. .676","D. .505"], answer:"A", code:"F"},
+  {q:"A population has p=0.40, n=100. Find the mean.", choices:["A. 0.4","B. 0.5","C. 0.35","D. 0.45"], answer:"A", code:"G"},
+  {q:"A population has p=0.08, n = 50. Can we use a Normal model?", choices:["A. Yes","B. No","C. Only sometimes","D. Depends on SD"], answer:"B", code:"H"},
+  {q:"A test is 90% accurate. A disease affects 10% of people. Find the probability someone has the disease given a positive test (approximate).", choices:["A. 0.3","B. 0.8","C. 0.5","D. 0.2"], answer:"C", code:"I"},
+  {q:"If sample size increases from 50 → 200, what happens to SD?", choices:["A. Decreases","B. Increases"], answer:"A", code:"J"},
+  {q:"A test for a new strain of a disease is 85% accurate. This disease affects 20% of people. What is the approximate probability that someone has the disease given a positive test?", choices:["A. 0.2","B. 0.4","C. 0.6","D. 0.8"], answer:"C", code:"K"},
+  {q:"If the sample size increases from n = 50 to n=200, by what factor does the standard deviation change?", choices:["A. Doubles","B. Becomes half","C. Stays the same"], answer:"B", code:"L"},
+  {q:"A population has p = 0.03, with sample size n = 200. Can we use a normal model?", choices:["A. No","B. Yes"], answer:"A", code:"M"},
+  {q:"Two events A and B are such that P(A)=0.4, P(B)=0.5, and P(A∩B)=0. Which statement is true?", choices:["A. Events A and B are independent","B. Events A and B are mutually exclusive (disjoint)","C. Events A and B are both independent AND mutually exclusive","D. None of the above"], answer:"B", code:"N"},
+  {q:"A security system correctly detects intruders 90% of the time and correctly ignores non-intruders 90% of the time. Only 15% of alerts are actual intrusions. What is the approximate probability that there is an intruder given that the alarm goes off?", choices:["A. 0.15","B. 0.30","C. 0.5","D. 0.75"], answer:"C", code:"O"}
+];
+
+// Game state
+let gameQuestions = [];
+let currentQIndex = 0;
+let userCode = [];
+let wrongIndices = [];
+let timerInterval;
+let timeLeft = 60;
+
+// Start Game
+function startGame(){
+  document.getElementById('intro').classList.add('hidden');
+  gameQuestions = [];
+  userCode = [];
+  wrongIndices = [];
+  // pick 8 random questions
+  let temp = [...allQuestions];
+  for(let i=0;i<8;i++){
+    let idx = Math.floor(Math.random()*temp.length);
+    gameQuestions.push(temp[idx]);
+    temp.splice(idx,1);
+    userCode.push(''); // placeholder
+  }
+  currentQIndex = 0;
+  showQuestion();
+}
+
+// Show question
+function showQuestion(){
+  clearInterval(timerInterval);
+  timeLeft=60;
+  document.getElementById('quiz').classList.remove('hidden');
+  document.getElementById('qnum').innerText = currentQIndex+1;
+  document.getElementById('questionText').innerText = gameQuestions[currentQIndex].q;
+  const ul = document.getElementById('choices');
+  ul.innerHTML='';
+  gameQuestions[currentQIndex].choices.forEach(c=>{
+    let li = document.createElement('li');
+    let btn = document.createElement('button');
+    btn.innerText=c;
+    btn.onclick=()=>answerQuestion(c.charAt(0));
+    li.appendChild(btn);
+    ul.appendChild(li);
+  });
+  document.getElementById('feedback').innerText='';
+  document.getElementById('nextBtn').classList.add('hidden');
+  document.getElementById('codeInput').value = userCode.join('');
+  timerInterval=setInterval(()=>{
+    timeLeft--;
+    document.getElementById('timer').innerText=timeLeft;
+    if(timeLeft<=0){
+      clearInterval(timerInterval);
+      answerQuestion(''); // empty = timeout
+    }
+  },1000);
+}
+
+// Answer question
+function answerQuestion(choice){
+  clearInterval(timerInterval);
+  const correct = gameQuestions[currentQIndex].answer;
+  const codeLetter = gameQuestions[currentQIndex].code;
+  if(choice===correct){
+    document.getElementById('feedback').innerText=`✅ Correct! Code letter: ${codeLetter}`;
+    userCode[currentQIndex]=codeLetter;
+  } else {
+    document.getElementById('feedback').innerText=`❌ Wrong! Correct answer: ${correct}. Code letter: ${codeLetter}`;
+    userCode[currentQIndex]=codeLetter; // still assign code so player can retry
+    wrongIndices.push(currentQIndex);
+  }
+  document.getElementById('codeInput').value=userCode.join('');
+  document.getElementById('nextBtn').classList.remove('hidden');
+}
+
+// Next question
+function nextQuestion(){
+  currentQIndex++;
+  if(currentQIndex>=gameQuestions.length){
+    document.getElementById('quiz').classList.add('hidden');
+    showEnd();
+  } else showQuestion();
+}
+
+// Show end
+function showEnd(){
+  document.getElementById('end').classList.remove('hidden');
+  document.getElementById('finalCode').value=userCode.join('');
+  document.getElementById('result').innerText='';
+  if(wrongIndices.length>0){
+    document.getElementById('retryBtn').classList.remove('hidden');
+  }
+}
+
+// Retry wrong questions
+function retryQuestions(){
+  document.getElementById('end').classList.add('hidden');
+  gameQuestions = wrongIndices.map(i=>gameQuestions[i]);
+  userCode = wrongIndices.map(i=>userCode[i]);
+  wrongIndices = [];
+  currentQIndex=0;
+  showQuestion();
+}
+
+// Check code (final submission)
+function checkCode(){
+  let wrongPositions=[];
+  for(let i=0;i<userCode.length;i++){
+    if(userCode[i]!==gameQuestions[i].code) wrongPositions.push(i+1);
+  }
+  if(wrongPositions.length===0){
+    document.getElementById('result').innerText="🎉 Congratulations! You escaped the island!";
+    document.getElementById('retryBtn').classList.add('hidden');
+  } else {
+    document.getElementById('result').innerText=`⚠️ Letters wrong at positions: ${wrongPositions.join(', ')}. Retry those questions!`;
+    document.getElementById('retryBtn').classList.remove('hidden');
+  }
+}
+
+// Lightning effect
+setInterval(()=>{
+  if(Math.random()<0.1){
+    document.getElementById('lightning').style.display='block';
+    document.getElementById('thunderSound').play();
+    setTimeout(()=>{document.getElementById('lightning').style.display='none';},200);
+  }
+},1000);
+
+</script>
+</body>
+</html>
